@@ -47,6 +47,7 @@ CATEGORY_KEYWORDS: dict[str, tuple[str, ...]] = {
     "savings_banking": (
         "savings account", "zero balance", "interest slab", "atm charge", "passbook",
         "banking", "savings rate", "account transfer", "debit card", "minimum balance",
+        "savings", "atm", "cash withdrawal", "ledger balance", "fund transfer",
     ),
     "personal_loans": (
         "personal loan", "foreclosure", "prepayment", "part-prepayment", "cibil",
@@ -55,6 +56,7 @@ CATEGORY_KEYWORDS: dict[str, tuple[str, ...]] = {
     "kyc_security": (
         "kyc", "video kyc", "aadhaar", "pan card", "fraud", "otp", "security",
         "account takeover", "compliance", "suspicious transaction", "report fraud", "risk tier",
+        "minimum kyc", "kyc tier", "officially valid document",
     ),
 }
 
@@ -73,7 +75,7 @@ class Settings(BaseSettings):
 
     llm_provider: str = "gemini"
     llm_api_key: str = ""
-    llm_model: str = "gemini-2.0-flash"
+    llm_model: str = "gemini-2.5-flash"
     llm_base_url: str = "https://api.groq.com/openai/v1"
 
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"

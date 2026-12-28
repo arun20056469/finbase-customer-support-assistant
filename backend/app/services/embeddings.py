@@ -37,7 +37,7 @@ class EmbeddingService:
         if self.backend == "fastembed":
             from fastembed import TextEmbedding
 
-            self.model = TextEmbedding(model_name=self.model_name, threads=4)
+            self.model = TextEmbedding(model_name=self.model_name, threads=1)
             self.dimension = 384
         else:
             from sentence_transformers import SentenceTransformer

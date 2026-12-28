@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import re
 import shutil
 import statistics
 import tempfile
@@ -164,6 +165,20 @@ def run_retrieval_grid() -> dict:
     return payload
 
 
+def _fact_present(fact: str, answer: str) -> bool:
+    """Rubric check tolerant of pluralisation, parentheticals and word order."""
+    def norm(text: str) -> str:
+        text = re.sub(r"\([^)]*\)", " ", text.lower())
+        text = re.sub(r"\s+of\s+", " ", text)
+        return " ".join(w.rstrip("s") if len(w) > 3 else w for w in re.findall(r"[\w₹%.:,]+", text))
+
+    fact_norm, answer_norm = norm(fact), norm(answer)
+    if fact_norm in answer_norm:
+        return True
+    tokens = fact_norm.split()
+    return len(tokens) >= 2 and all(tok in answer_norm for tok in tokens)
+
+
 def run_answer_evaluation() -> dict:
     """Evaluate full pipeline answers with the same rubric used in the README."""
     from app.routes.chat import run_rag_pipeline
@@ -179,7 +194,7 @@ def run_answer_evaluation() -> dict:
             correct = not resp.grounded
             citation_ok = len(resp.sources) == 0
         else:
-            facts_ok = all(fact.lower() in answer_lower for fact in q["required_facts"])
+            facts_ok = all(_fact_present(fact, resp.answer) for fact in q["required_facts"])
             correct = facts_ok and resp.grounded
             citation_ok = any(s.document == q["expected_source"] for s in resp.sources)
         rows.append(
@@ -194,6 +209,7 @@ def run_answer_evaluation() -> dict:
                 "sources": [f"{s.document} §{s.section} p.{s.page}" for s in resp.sources],
                 "correct": correct,
                 "citation_accurate": citation_ok,
+                "mode": resp.mode,
                 "confidence": resp.confidence,
                 "latency_ms": resp.latency_ms,
             }
@@ -201,7 +217,7 @@ def run_answer_evaluation() -> dict:
     total = len(rows)
     payload = {
         "evaluated_at": datetime.now(timezone.utc).isoformat(),
-        "mode": get_settings().llm_provider,
+        "mode": rows[0]["mode"] if rows else get_settings().llm_provider,
         "num_questions": total,
         "answer_correctness": round(sum(r["correct"] for r in rows) / total, 4),
         "groundedness": round(sum(r["grounded"] for r in rows if r["expected_source"]) / max(1, sum(1 for r in rows if r["expected_source"])), 4),

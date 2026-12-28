@@ -44,7 +44,8 @@ def detect_category(question: str) -> str | None:
     q = f" {question.lower()} "
     best_category, best_hits = None, 0
     for category, keywords in CATEGORY_KEYWORDS.items():
-        hits = sum(1 for kw in keywords if kw in q)
+        # Multi-word phrases are more discriminative than single generic words.
+        hits = sum(2 if " " in kw else 1 for kw in keywords if kw in q)
         if hits > best_hits:
             best_category, best_hits = category, hits
     return best_category if best_hits >= 1 else None
@@ -98,7 +99,7 @@ class Retriever:
         explicit_category: str | None = None,
     ) -> list[RetrievedChunk]:
         k = top_k or self.settings.top_k
-        pool = max(self.settings.retrieval_pool_size, k * 5)
+        pool = max(self.settings.retrieval_pool_size, k * 5, 200)
         embedder = get_embedding_service()
         q_vec = embedder.encode_one(question)
 
@@ -145,12 +146,24 @@ class Retriever:
                             rank=rank,
                         )
 
-        # Soft category boosting: improves precision without breaking cross-product queries.
+        # Strong category prior: the six PDFs cover disjoint product domains, so a
+        # detected category is a high-precision signal against semantically similar
+        # boilerplate in other handbooks. Soft boost keeps cross-category queries valid.
         hint = explicit_category or detect_category(question)
         if hint and not explicit_category:
             for chunk in by_id.values():
                 if chunk.metadata.get("category") == hint:
-                    chunk.score *= 1.25
+                    chunk.score *= 3.0
+
+        # Each PDF opens with authoritative numbered policy sections, followed by many
+        # generated FAQ restatements. Boost canonical sections within the relevant
+        # domain so exact rates and conditions outrank paraphrased FAQ duplicates.
+        for chunk in by_id.values():
+            if hint and chunk.metadata.get("category") != hint:
+                continue
+            section = str(chunk.metadata.get("section", ""))
+            if section.startswith("Section"):
+                chunk.score *= 1.8
 
         candidates = sorted(by_id.values(), key=lambda c: c.score, reverse=True)
         candidates = self._rerank(question, candidates[: max(k * 3, 12)])

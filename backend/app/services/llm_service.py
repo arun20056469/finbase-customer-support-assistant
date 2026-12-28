@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import time
 from typing import Any
 
 import httpx
@@ -124,15 +125,24 @@ class LLMService:
             from google.genai import types
 
             client = self._gemini_client()
-            response = client.models.generate_content(
-                model=self.settings.llm_model,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    system_instruction=system_instruction,
-                    temperature=0.0,
-                    max_output_tokens=max_tokens,
-                ),
-            )
+            response = None
+            for attempt in range(4):
+                try:
+                    response = client.models.generate_content(
+                        model=self.settings.llm_model,
+                        contents=prompt,
+                        config=types.GenerateContentConfig(
+                            system_instruction=system_instruction,
+                            temperature=0.0,
+                            max_output_tokens=max_tokens,
+                        ),
+                    )
+                    break
+                except Exception as exc:  # noqa: BLE001 - retry transient rate limits
+                    status = getattr(exc, "status_code", None) or getattr(exc, "code", None)
+                    if str(status) not in {"429", "503", "500"} or attempt == 3:
+                        raise LLMError(f"Gemini request failed: {exc}") from exc
+                    time.sleep(2 ** (attempt + 1))
             text = getattr(response, "text", "") or ""
             if not text.strip():
                 raise LLMError("LLM returned an empty response")

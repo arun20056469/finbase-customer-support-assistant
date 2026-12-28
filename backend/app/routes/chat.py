@@ -60,7 +60,12 @@ def run_rag_pipeline(
     retrieval_query = rewritten or question
 
     chunks = _retriever.retrieve(retrieval_query, top_k=top_k, explicit_category=category)
-    answer, grounded, sources, mode = _llm.generate(retrieval_query, chunks)
+    try:
+        answer, grounded, sources, mode = _llm.generate(retrieval_query, chunks)
+    except Exception as exc:  # noqa: BLE001 - never fail the API on transient LLM errors
+        logger.warning("LLM generation failed, using extractive fallback: %s", exc)
+        answer, grounded, sources = _llm.extractive_fallback(retrieval_query, chunks)
+        mode = "extractive_fallback"
     confidence = round(float(chunks[0].similarity), 4) if chunks else 0.0
 
     conversation_store.add_turn(cid, "user", question)

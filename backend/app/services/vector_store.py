@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gc
 import json
 import logging
 from pathlib import Path
@@ -9,6 +10,7 @@ from typing import Any
 
 import chromadb
 
+from app import config as _app_config  # noqa: F401 - sets ANONYMIZED_TELEMETRY before chromadb init
 from app.config import get_settings
 from app.services.chunking import Chunk, build_chunks
 from app.services.document_loader import load_all_documents
@@ -61,6 +63,7 @@ class VectorStore:
             force
             or manifest.get("config") != config_signature
             or manifest.get("sources") != current_hashes
+            or manifest.get("chunk_count") != self.count()
             or self.count() == 0
         )
         if not needs_full_rebuild:
@@ -92,18 +95,30 @@ class VectorStore:
             chunk_size=self.settings.chunk_size,
             chunk_overlap=self.settings.chunk_overlap,
         )
+        del docs, changed_docs
+        gc.collect()
+        indexed_count = len(chunks)
         if chunks:
             embedder = get_embedding_service()
-            vectors = embedder.encode([c.text for c in chunks])
-            self.collection.upsert(
-                ids=[c.chunk_id for c in chunks],
-                documents=[c.text for c in chunks],
-                metadatas=[c.metadata for c in chunks],
-                embeddings=vectors,
-            )
-        self._write_manifest({"config": config_signature, "sources": current_hashes})
-        logger.info("Indexed %d chunks (%d added, %d removed)", len(chunks), len(chunks), removed)
-        return {"added": len(chunks), "removed": removed}
+            batch_size = 16
+            for start in range(0, len(chunks), batch_size):
+                batch = chunks[start : start + batch_size]
+                texts = [c.text for c in batch]
+                vectors = embedder.encode(texts)
+                self.collection.upsert(
+                    ids=[c.chunk_id for c in batch],
+                    documents=texts,
+                    metadatas=[c.metadata for c in batch],
+                    embeddings=vectors,
+                )
+                del texts, vectors
+            del chunks
+            gc.collect()
+        self._write_manifest(
+            {"config": config_signature, "sources": current_hashes, "chunk_count": self.count()}
+        )
+        logger.info("Indexed %d chunks (%d added, %d removed)", indexed_count, indexed_count, removed)
+        return {"added": indexed_count, "removed": removed}
 
     def query(
         self,
