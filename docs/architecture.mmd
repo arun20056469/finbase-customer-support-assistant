@@ -1,0 +1,23 @@
+flowchart LR
+  subgraph INGEST["A. Offline Document Ingestion"]
+    PDF["6 FinBase PDFs<br/>sample_1 … sample_6"] --> LOAD["PyMuPDF Loader<br/>page + table extraction"]
+    LOAD --> CLEAN["Preprocessing<br/>₹ glyph repair, noise removal"]
+    CLEAN --> CHUNK["Section-aware Chunking<br/>700 chars / 120 overlap + metadata"]
+    CHUNK --> EMB["Embeddings<br/>all-MiniLM-L6-v2 (ONNX)"]
+    EMB --> CHROMA[("ChromaDB<br/>persistent vector store")]
+    MANIFEST["SHA-256 manifest<br/>incremental indexing"] -.-> CHROMA
+  end
+
+  subgraph QUERY["B. Runtime Query Flow"]
+    UI["React Support UI<br/>sources + confidence"] --> API["FastAPI POST /api/chat"]
+    API --> MEM["Conversation memory<br/>follow-up rewriting"]
+    MEM --> QEMB["Query embedding<br/>same model"]
+    QEMB --> RET["Hybrid Retriever<br/>Chroma cosine + BM25 + category boost"]
+    CHROMA --> RET
+    RET --> GATE{"Relevance gate<br/>similarity ≥ threshold"}
+    GATE -->|"no"| ABSTAIN["Insufficient-context abstention"]
+    GATE -->|"yes"| LLM["Grounded LLM<br/>Gemini / OpenAI-compatible, temp=0"]
+    LLM --> CITE["Backend citation builder<br/>metadata-only source cards"]
+    CITE --> API
+    ABSTAIN --> API
+  end
