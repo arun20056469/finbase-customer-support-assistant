@@ -7,7 +7,7 @@ A production-style, grounded Retrieval-Augmented Generation assistant for FinBas
 ---
 
 ## 1. Problem Statement
-FinTech support answers must be exact: rates, fees, timelines and eligibility conditions cannot be guessed from a language model's pretrained knowledge. This project implements `Customer question â†’ Retrieval â†’ Context â†’ LLM â†’ Grounded Answer`, where the only source of financial facts is the supplied six-document knowledge base.
+FinTech support answers must be exact: rates, fees, timelines and eligibility conditions cannot be guessed from a language model's pretrained knowledge. This project implements `Customer question → Retrieval → Context → LLM → Grounded Answer`, where the only source of financial facts is the supplied six-document knowledge base.
 
 ## 2. Project Overview
 Offline ingestion converts six policies into a persistent, hash-versioned Chroma vector index with section/page/clause metadata. At runtime the API performs hybrid (semantic + BM25) retrieval, applies a relevance gate, generates a grounded answer with a low-temperature LLM, and constructs citations exclusively from retrieved metadata.
@@ -41,13 +41,13 @@ Offline ingestion converts six policies into a persistent, hash-versioned Chroma
 ## 5. System Architecture
 See [`architecture.png`](architecture.png) and [`docs/architecture.mmd`](docs/architecture.mmd).
 
-**Ingestion (offline / on startup when index is missing):** PDFs â†’ PyMuPDF extraction (text blocks outside table rects + structured `Table row â€” Header: value ; â€¦`) â†’ cleaning â†’ section-aware chunking â†’ ONNX embeddings â†’ ChromaDB, tracked by SHA-256 manifest so unchanged PDFs are not re-embedded.
+**Ingestion (offline / on startup when index is missing):** PDFs → PyMuPDF extraction (text blocks outside table rects + structured `Table row — Header: value ; …`) → cleaning → section-aware chunking → ONNX embeddings → ChromaDB, tracked by SHA-256 manifest so unchanged PDFs are not re-embedded.
 
-**Query (per request):** React UI â†’ `POST /api/chat` â†’ session history & follow-up rewriting â†’ query embedding â†’ hybrid retrieval â†’ relevance gate â†’ grounded LLM â†’ numerical check â†’ metadata-derived citations â†’ JSON response.
+**Query (per request):** React UI → `POST /api/chat` → session history & follow-up rewriting → query embedding → hybrid retrieval → relevance gate → grounded LLM → numerical check → metadata-derived citations → JSON response.
 
 ## 6. RAG Pipeline Explanation
 See `backend/app/services/`:
-`document_loader.py` â†’ `preprocessing.py` â†’ `chunking.py` â†’ `embeddings.py` â†’ `vector_store.py` â†’ `retriever.py` â†’ `llm_service.py`.
+`document_loader.py` → `preprocessing.py` → `chunking.py` → `embeddings.py` → `vector_store.py` → `retriever.py` → `llm_service.py`.
 
 ## 7. Dataset Description
 | File | Category | Domain |
@@ -60,7 +60,7 @@ See `backend/app/services/`:
 | `sample_6.pdf` | `kyc_security` | KYC tiers, OVD documents, Video KYC, fraud liability & reporting |
 
 ## 8. Document Preprocessing
-- Repairs the PDF's `â‚¹` glyph that extracts as `I` (e.g. `I1,000` â†’ `â‚¹1,000`) without altering amounts.
+- Repairs the PDF's `â‚¹` glyph that extracts as `I` (e.g. `I1,000` → `â‚¹1,000`) without altering amounts.
 - Strips ToC bullet links, repeated page headers, page numbers and renderer warnings; removes `**` markdown artifacts.
 - Joins soft line wraps only when a line is not a heading/bullet/table row, preserving headings, percentages, `T+2 business days`, `18% GST` and Indian-formatted numbers.
 - Deduplicates identical chunks within a document while keeping distinct clause codes and applicability conditions.
@@ -82,7 +82,7 @@ ChromaDB `PersistentClient` at `VECTOR_DB_PATH`, cosine distance (`hnsw:space=co
 5. Drop candidates below `RELEVANCE_THRESHOLD` (cosine similarity); if nothing passes, return an empty context and abstain.
 
 ## 13. LLM and Prompt Strategy
-Default `gemini-2.5-flash` at `temperature=0.0` via `google-genai`. The grounded system prompt treats both context and customer question strictly as data (prompt-injection defence), forbids outside knowledge and invented figures, requires exact preservation of values/conditions, requires inline `[n]` citations, and mandates a fixed abstention string when unsupported. A `check_numerical_grounding` guard compares all numbers in the answer against the retrieved context and flags/cautions any unsupported figure. Citations are **built by the backend** from actual retrieved metadata â€” the LLM cannot invent a source. When `LLM_API_KEY` is absent, an explicitly labelled extractive-fallback mode returns verbatim retrieved sentences with citations so local development and tests remain functional without an LLM key.
+Default `gemini-2.5-flash` at `temperature=0.0` via `google-genai`. The grounded system prompt treats both context and customer question strictly as data (prompt-injection defence), forbids outside knowledge and invented figures, requires exact preservation of values/conditions, requires inline `[n]` citations, and mandates a fixed abstention string when unsupported. A `check_numerical_grounding` guard compares all numbers in the answer against the retrieved context and flags/cautions any unsupported figure. Citations are **built by the backend** from actual retrieved metadata — the LLM cannot invent a source. When `LLM_API_KEY` is absent, an explicitly labelled extractive-fallback mode returns verbatim retrieved sentences with citations so local development and tests remain functional without an LLM key.
 
 ## 14. API Documentation
 Interactive Swagger UI at `/docs`; OpenAPI JSON at `/openapi.json`.
@@ -128,7 +128,7 @@ Copy `backend/.env.example` to `backend/.env` (git-ignored) and set:
 | Variable | Description | Default |
 |---|---|---|
 | `LLM_PROVIDER` | `gemini`, `groq`, `openai`, `openrouter`, `compatible` | `gemini` |
-| `LLM_API_KEY` | Server-side LLM API key | *(empty â†’ extractive fallback)* |
+| `LLM_API_KEY` | Server-side LLM API key | *(empty → extractive fallback)* |
 | `LLM_MODEL` | Model name | `gemini-2.5-flash` |
 | `LLM_BASE_URL` | OpenAI-compatible base URL (non-Gemini) | Groq endpoint |
 | `EMBEDDING_MODEL` | Embedding model | `sentence-transformers/all-MiniLM-L6-v2` |
@@ -173,7 +173,9 @@ _(Populated after running the evaluation suite.)_
 
 ## 21. Deployment URL
 <!-- DEPLOY_URL_START -->
-_(To be updated after deployment.)_
+**Live public app:** https://finbase-rag-assistant-9gsd.onrender.com  
+**API docs:** https://finbase-rag-assistant-9gsd.onrender.com/docs  
+**Health:** https://finbase-rag-assistant-9gsd.onrender.com/health
 <!-- DEPLOY_URL_END -->
 
 Deploy with Docker on any free Python/container host:
@@ -184,7 +186,7 @@ docker run -p 8000:8000 -e LLM_API_KEY=... finbase-rag
 `render.yaml` provides a one-click Render Blueprint (Docker runtime, `/health` check, single public URL serving API + React UI).
 
 ## 22. Limitations
-- Free-tier hosting (Render) sleeps after inactivity; the first request after wake-up can take 30â€“60 s while the container and ONNX model start.
+- Free-tier hosting (Render) sleeps after inactivity; the first request after wake-up can take 30–60 s while the container and ONNX model start.
 - Exact-chunk recall is approximated by source-level labels in the automated retrieval metrics; a human-labelled chunk ground truth would strengthen Recall@K.
 - Conversation memory is in-memory with TTL (sufficient for a single-process deployment; Redis/Postgres would be needed for multi-replica scale).
 - When no LLM key is configured, the extractive fallback quotes retrieved sentences rather than synthesising an answer.

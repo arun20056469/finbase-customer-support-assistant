@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import threading
 from typing import Iterable
 
@@ -37,7 +38,8 @@ class EmbeddingService:
         if self.backend == "fastembed":
             from fastembed import TextEmbedding
 
-            self.model = TextEmbedding(model_name=self.model_name, threads=1)
+            threads = max(1, int(os.getenv("EMBEDDING_THREADS", "1")))
+            self.model = TextEmbedding(model_name=self.model_name, threads=threads)
             self.dimension = 384
         else:
             from sentence_transformers import SentenceTransformer
