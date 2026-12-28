@@ -1,0 +1,43 @@
+﻿# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+.env
+.env.*
+!.env.example
+backend/.env
+backend/vector_store/*
+!backend/vector_store/.gitkeep
+backend/data/index_manifest.json
+
+# Node
+node_modules/
+frontend/dist/
+frontend/.env
+frontend/.env.*
+
+# OS/IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Logs
+*.log
+logs/
+
+# Generated demo video
+demo_video.mp4
+
+# Coverage
+.coverage
+htmlcov/
