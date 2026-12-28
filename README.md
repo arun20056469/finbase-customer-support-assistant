@@ -173,10 +173,15 @@ _(Populated after running the evaluation suite.)_
 
 ## 21. Deployment URL
 <!-- DEPLOY_URL_START -->
-**Live public app:** https://finbase-rag-assistant-9gsd.onrender.com  
-**API docs:** https://finbase-rag-assistant-9gsd.onrender.com/docs  
+**GitHub repository:** https://github.com/arun20056469/finbase-customer-support-assistant  
+**Live API:** https://finbase-rag-assistant-9gsd.onrender.com  
+**Interactive API docs:** https://finbase-rag-assistant-9gsd.onrender.com/docs  
 **Health:** https://finbase-rag-assistant-9gsd.onrender.com/health
 <!-- DEPLOY_URL_END -->
+
+The current Render service exposes the API and Swagger docs. The React chat UI is available locally using the setup instructions above; `render.yaml` describes the intended single-service Docker deployment that serves both. A narrated walkthrough using the local React UI and the live Render API is included as [`demo_video.mp4`](demo_video.mp4).
+
+The walkthrough covers a fixed-deposit answer, a conversation follow-up, failed UPI reversal, personal-loan foreclosure, Video KYC requirements, an unsupported product question, prompt-injection rejection, and the evaluation dashboard. The live API smoke run passed all six direct-answer/abstention scenarios; the follow-up returned HTTP 200 and rewrote the query to include the fixed-deposit context.
 
 Deploy with Docker on any free Python/container host:
 ```bash

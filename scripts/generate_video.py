@@ -237,9 +237,10 @@ def record_demo(url: str, tmp: Path) -> Path:
 
         video = page.video
         context.close()
+        recorded_path = video.path()
         browser.close()
     out = tmp / "demo_browser.webm"
-    shutil.move(str(video.path()), str(out))
+    shutil.move(str(recorded_path), str(out))
     return out
 
 
@@ -281,11 +282,13 @@ async def build(url: str, output: Path, rate: str) -> None:
         + "We compared chunk sizes, overlap, top-k and hybrid versus vector-only retrieval to choose the shipped configuration."
     )
 
-    tmp = Path(tempfile.mkdtemp(prefix="finbase_video_", dir=str(Path.home() / "AppData/Local/Temp/opencode")))
+    # Use the platform temp directory so the demo can be generated on any host.
+    tmp = Path(tempfile.mkdtemp(prefix="finbase_video_"))
     try:
         slides = render_slides(results, tmp)
         print("Recording live demo from", url, flush=True)
-        webm = record_demo(url, tmp)
+        # Playwright's synchronous API cannot run on the active asyncio loop.
+        webm = await asyncio.to_thread(record_demo, url, tmp)
         order = ["title", "architecture", "pipeline", "evaluation", "demo", "closing"]
         clips = []
         total = 0.0
