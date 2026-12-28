@@ -168,7 +168,7 @@ def run_retrieval_grid() -> dict:
 def _fact_present(fact: str, answer: str) -> bool:
     """Rubric check tolerant of pluralisation, parentheticals and word order."""
     def norm(text: str) -> str:
-        text = re.sub(r"\([^)]*\)", " ", text.lower())
+        text = text.lower().replace("(", " ").replace(")", " ")
         text = re.sub(r"\s+of\s+", " ", text)
         return " ".join(w.rstrip("s") if len(w) > 3 else w for w in re.findall(r"[\w₹%.:,]+", text))
 

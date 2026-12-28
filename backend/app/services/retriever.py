@@ -156,14 +156,17 @@ class Retriever:
                     chunk.score *= 3.0
 
         # Each PDF opens with authoritative numbered policy sections, followed by many
-        # generated FAQ restatements. Boost canonical sections within the relevant
-        # domain so exact rates and conditions outrank paraphrased FAQ duplicates.
-        for chunk in by_id.values():
-            if hint and chunk.metadata.get("category") != hint:
-                continue
-            section = str(chunk.metadata.get("section", ""))
-            if section.startswith("Section"):
-                chunk.score *= 1.8
+        # generated FAQ restatements. Boost only genuinely relevant canonical sections
+        # so exact rates and conditions outrank paraphrases without letting generic
+        # section headers crowd out high-similarity FAQ answers.
+        canonical = [
+            c for c in by_id.values()
+            if (not hint or c.metadata.get("category") == hint)
+            and str(c.metadata.get("section", "")).startswith("Section")
+            and c.similarity >= max(0.40, self.settings.relevance_threshold + 0.05)
+        ]
+        for chunk in sorted(canonical, key=lambda x: x.similarity, reverse=True)[:3]:
+            chunk.score *= 1.6
 
         candidates = sorted(by_id.values(), key=lambda c: c.score, reverse=True)
         candidates = self._rerank(question, candidates[: max(k * 3, 12)])
@@ -185,7 +188,20 @@ class Retriever:
                 if distinctive & set(tokenize(c.text))
             ]
 
-        selected = relevant[:k]
+        # Each PDF repeats operational FAQs many times with different case IDs;
+        # deduplicate by question stem so answer slots are not wasted on clones.
+        seen_stems: set[str] = set()
+        diverse: list[RetrievedChunk] = []
+        for chunk in relevant:
+            stem = re.sub(r"^Q\d+:\s*", "", str(chunk.metadata.get("section", "")))
+            stem = re.split(r"\s*\(", stem)[0].strip().lower()
+            if stem and stem in seen_stems:
+                continue
+            if stem:
+                seen_stems.add(stem)
+            diverse.append(chunk)
+
+        selected = diverse[:k]
         for rank, chunk in enumerate(selected, start=1):
             chunk.rank = rank
         logger.info("Retrieved %d chunks (pool=%d, best_sim=%.3f)", len(selected), len(candidates), candidates[0].similarity if candidates else 0.0)
